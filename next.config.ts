@@ -28,6 +28,21 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // In production, send every other host (e.g. *.vercel.app) to the canonical
+  // domain from BETTER_AUTH_URL, since sign-in only accepts that origin.
+  async redirects() {
+    const canonical = process.env.VERCEL_ENV === "production" ? process.env.BETTER_AUTH_URL : undefined;
+    if (!canonical) return [];
+    const host = new URL(canonical).host;
+    return [
+      {
+        source: "/:path*",
+        missing: [{ type: "host", value: host.replace(/\./g, "\\.") }],
+        destination: `${canonical.replace(/\/$/, "")}/:path*`,
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

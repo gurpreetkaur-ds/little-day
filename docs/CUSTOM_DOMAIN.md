@@ -1,5 +1,30 @@
 # Connecting your custom domain
 
+## Current setup: `littleday.papillon.website`
+
+`papillon.website` is registered through Vercel and uses Vercel nameservers (`ns1.vercel-dns.com`, `ns2.vercel-dns.com`), so its DNS is managed in Vercel and no registrar changes are needed. The same domain also serves other projects (e.g. `dodiet.papillon.website`), so each app gets its own subdomain and the apex isn't touched.
+
+| Host | Type | Value | Where |
+| --- | --- | --- | --- |
+| `littleday` | `CNAME` | `cname.vercel-dns.com` | Vercel → Domains → papillon.website → DNS Records |
+
+The steps that were done (repeat them to rebuild or move the app):
+
+1. Attach the subdomain to the project: Project **little-day → Settings → Domains → Add** → `littleday.papillon.website`, or
+   `vercel domains add littleday.papillon.website little-day`
+2. Add the DNS record: Vercel dashboard → **Domains → papillon.website → DNS Records → Add** → Name `littleday`, Type `CNAME`, Value `cname.vercel-dns.com`, or
+   `vercel dns add papillon.website littleday CNAME cname.vercel-dns.com`
+3. Point auth at it: set `BETTER_AUTH_URL=https://littleday.papillon.website` for **Production** and redeploy. In production, `next.config.ts` redirects every other host (like `little-day-six.vercel.app`) to this one, because sign-in only accepts this origin.
+4. Verify:
+   - `dig +short littleday.papillon.website`: `cname.vercel-dns.com.` followed by Vercel IPs
+   - `curl -sI http://littleday.papillon.website`: `308` to `https://…`
+   - `curl -sI https://little-day-six.vercel.app`: `307` to `https://littleday.papillon.website/`
+   - The certificate is Vercel's automatic Let's Encrypt wildcard for `*.papillon.website`
+
+To use the apex `papillon.website` instead, add it in step 1 (Vercel creates the apex `ALIAS`/`A` record automatically on Vercel DNS), change `BETTER_AUTH_URL` and redeploy.
+
+The rest of this guide is for a domain registered **outside** Vercel.
+
 You'll do this in your own Vercel and registrar accounts. **Never share your registrar password with anyone, including an AI assistant.** Every step below is something you click yourself. Replace `your-domain.com` with your real domain.
 
 ## 1. Add the domain in Vercel
