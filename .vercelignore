@@ -1,0 +1,10 @@
+# Never upload local secrets, local databases or build/test output
+.env*
+!.env.example
+.data
+.next
+node_modules
+test-results
+playwright-report
+.agents
+.claude
