@@ -15,6 +15,8 @@ test("tasks with stickers persist across reloads and sign-ins; completion works"
   await dialog.getByRole("button", { name: "Add Star sticker" }).click();
   await expect(dialog.getByLabel("Stickers on this card")).toBeVisible();
   await dialog.getByRole("button", { name: "Add task" }).click();
+  // The editor's live preview repeats the title until the dialog closes.
+  await expect(dialog).toBeHidden();
   await expect(page.getByText("Write thank-you card")).toBeVisible();
 
   await page.reload();
@@ -40,6 +42,7 @@ test("one user cannot see another user's data", async ({ browser }) => {
   await pa.getByRole("button", { name: "Add task" }).first().click();
   await pa.getByRole("dialog").getByLabel("Task", { exact: true }).fill("Alex private plan");
   await pa.getByRole("dialog").getByRole("button", { name: "Add task" }).click();
+  await expect(pa.getByRole("dialog")).toBeHidden();
   await expect(pa.getByText("Alex private plan")).toBeVisible();
 
   const b = await browser.newContext();
@@ -95,7 +98,8 @@ test("companion is opt-in and falls back gracefully without an AI key", async ({
   await page.getByRole("button", { name: "Turn on the companion" }).click();
   await page.getByLabel("Your check-in").fill("I have so much to do today and I don't know where to start.");
   await page.getByRole("button", { name: "Check in" }).click();
-  await expect(page.getByText("Stressed or overwhelmed")).toBeVisible();
+  // The new check-in also shows up in the history list, so match the result card.
+  await expect(page.getByRole("paragraph").filter({ hasText: "Stressed or overwhelmed" })).toBeVisible();
   await expect(page.getByText(/less than five minutes/)).toBeVisible();
   await expect(page.getByText("Built-in analyzer")).toBeVisible();
 });
