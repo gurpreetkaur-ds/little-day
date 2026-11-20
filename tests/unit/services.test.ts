@@ -136,6 +136,11 @@ describe("finance", () => {
     expect(ov.budgetStatus[0]).toMatchObject({ name: "Food", spentMinor: 2029, limitMinor: 2500, utilization: 81.2 });
     expect(ov.overallBudget).toMatchObject({ remainingMinor: 97971 });
     expect(ov.otherCurrencies).toEqual([{ currency: "JPY", count: 1 }]);
+    // September's −10.00 carries into October; October's balance carries into November.
+    expect(ov.carriedInMinor).toBe(-1000);
+    expect(ov.closingMinor).toBe(296971);
+    expect(ov.transactionCount).toBe(5);
+    expect((await finance.financeOverview(db, u, "2026-11", "USD")).carriedInMinor).toBe(296971);
 
     const csv = await finance.transactionsCsv(db, u, "2026-10");
     expect(csv).toContain("-19.99,USD,Food");

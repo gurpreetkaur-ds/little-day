@@ -3,7 +3,7 @@
 import { AlertTriangle, ChevronLeft, ChevronRight, Download, Info, MoreHorizontal, Pencil, Plus, Repeat, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
   archiveAccountAction,
@@ -42,6 +42,10 @@ type Overview = {
   overallBudget: { id: string; limitMinor: number; remainingMinor: number; utilization: number } | null;
   budgetStatus: Array<{ id: string; categoryId: string | null; name: string; icon: string | null; limitMinor: number; spentMinor: number; utilization: number }>;
   otherCurrencies: Array<{ currency: string; count: number }>;
+  previous: { netMinor: number };
+  carriedInMinor: number;
+  closingMinor: number;
+  transactionCount: number;
 };
 
 export type ClientTx = {
@@ -154,15 +158,59 @@ export function FinanceBoard(p: Props) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label="Income" value={formatMoney(ov.incomeMinor, cur)} hint={ov.incomeChange !== null ? `${ov.incomeChange > 0 ? "+" : ""}${ov.incomeChange}% vs last month` : "—"} />
+        <StatTile
+          label={ov.carriedInMinor > 0 ? "Income + carried over" : "Income"}
+          value={formatMoney(ov.incomeMinor + Math.max(0, ov.carriedInMinor), cur)}
+          hint={
+            ov.carriedInMinor > 0
+              ? `${formatMoney(ov.incomeMinor, cur)} earned + ${formatMoney(ov.carriedInMinor, cur)} from ${monthName(shiftMonth(ov.month, -1))}`
+              : ov.incomeChange !== null
+                ? `${ov.incomeChange > 0 ? "+" : ""}${ov.incomeChange}% vs last month`
+                : "—"
+          }
+        />
         <StatTile label="Expenses" value={formatMoney(ov.expenseMinor, cur)} hint={ov.expenseChange !== null ? `${ov.expenseChange > 0 ? "+" : ""}${ov.expenseChange}% vs last month` : "—"} />
-        <StatTile label="Net cash flow" value={formatMoney(ov.netMinor, cur, { signDisplay: "exceptZero" })} hint={ov.savingsRate !== null ? `Savings rate ${ov.savingsRate}%` : "Add income to see savings rate"} />
+        <StatTile
+          label="Net cash flow"
+          value={formatMoney(ov.closingMinor, cur, { signDisplay: "exceptZero" })}
+          hint={`This month ${formatMoney(ov.netMinor, cur, { signDisplay: "exceptZero" })}${ov.carriedInMinor ? ` · ${formatMoney(ov.carriedInMinor, cur, { signDisplay: "exceptZero" })} carried over` : ""}`}
+        />
         <StatTile
           label="Budget left"
           value={ov.overallBudget ? formatMoney(ov.overallBudget.remainingMinor, cur) : "—"}
           hint={ov.overallBudget ? `${ov.overallBudget.utilization}% used` : <button className="text-primary" onClick={() => setBudgetOpen(true)}>Set a monthly budget</button>}
         />
       </div>
+
+      <Panel>
+        <PanelTitle>Month at a glance</PanelTitle>
+        <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+          <div>
+            <dt className="text-xs text-muted-foreground">Carried over from {monthName(shiftMonth(ov.month, -1))}</dt>
+            <dd className={cn("tabular font-semibold", ov.carriedInMinor < 0 && "text-destructive")}>{formatMoney(ov.carriedInMinor, cur, { signDisplay: "exceptZero" })}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">+ Income</dt>
+            <dd className="tabular font-semibold text-success">{formatMoney(ov.incomeMinor, cur)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">− Expenses</dt>
+            <dd className="tabular font-semibold">{formatMoney(ov.expenseMinor, cur)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-muted-foreground">= Rolls into {monthName(shiftMonth(ov.month, 1))}</dt>
+            <dd className={cn("tabular font-semibold", ov.closingMinor < 0 ? "text-destructive" : "text-success")}>{formatMoney(ov.closingMinor, cur, { signDisplay: "exceptZero" })}</dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-xs text-muted-foreground">
+          {ov.previous.netMinor > 0
+            ? `You saved ${formatMoney(ov.previous.netMinor, cur)} in ${monthName(shiftMonth(ov.month, -1))}. `
+            : ov.previous.netMinor < 0
+              ? `You spent ${formatMoney(-ov.previous.netMinor, cur)} more than you earned in ${monthName(shiftMonth(ov.month, -1))}. `
+              : ""}
+          {ov.savingsRate !== null ? `This month you're keeping ${ov.savingsRate}% of your income.` : "Whatever you don't spend carries into next month automatically."}
+        </p>
+      </Panel>
 
       {warnings.length > 0 && (
         <div className="flex gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-sm" role="status">
@@ -221,7 +269,7 @@ export function FinanceBoard(p: Props) {
               </a>
             }
           >
-            Transactions
+            Transactions{ov.transactionCount > 0 && <span className="ml-1.5 text-sm font-normal text-muted-foreground">· {ov.transactionCount} in {monthName(ov.month)}</span>}
           </PanelTitle>
           <form
             role="search"
@@ -251,10 +299,23 @@ export function FinanceBoard(p: Props) {
             <EmptyState sticker="coin" title={p.filters.q || p.filters.type || p.filters.cat ? "No matching transactions" : "No transactions this month"} action={<Button size="sm" variant="secondary" onClick={() => qa.openTransaction()}>Add one</Button>} />
           ) : (
             <ul className="-mx-2 grid">
-              {p.transactions.map((t) => {
+              {p.transactions.map((t, i) => {
                 const c = t.categoryId ? catById.get(t.categoryId) : null;
+                const dayHeader = i === 0 || p.transactions[i - 1].occurredOn !== t.occurredOn;
+                const dayNet = dayHeader
+                  ? p.transactions
+                      .filter((x) => x.occurredOn === t.occurredOn && x.currency === cur)
+                      .reduce((n, x) => n + (x.type === "income" ? x.amountMinor : -x.amountMinor), 0)
+                  : 0;
                 return (
-                  <li key={t.id} className="relative flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-muted/50">
+                  <Fragment key={t.id}>
+                  {dayHeader && (
+                    <li className="flex justify-between px-2 pt-3 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase first:pt-0">
+                      <span>{formatDateLabel(t.occurredOn, { weekday: "short", day: "numeric", month: "short" })}</span>
+                      <span className="tabular">{formatMoney(dayNet, cur, { signDisplay: "exceptZero" })}</span>
+                    </li>
+                  )}
+                  <li className="relative flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-muted/50">
                     <StickerLayer stickers={t.stickers} />
                     <span data-tone={c?.color ?? "stone"} className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--tone-soft)] text-lg" aria-hidden>
                       {t.icon ?? c?.icon ?? (t.type === "income" ? "🌱" : "🧾")}
@@ -298,6 +359,7 @@ export function FinanceBoard(p: Props) {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </li>
+                  </Fragment>
                 );
               })}
             </ul>
@@ -378,6 +440,10 @@ export function FinanceBoard(p: Props) {
       {dialog}
     </div>
   );
+}
+
+function monthName(month: string) {
+  return formatDateLabel(`${month}-01`, { month: "long" });
 }
 
 function withParam(params: URLSearchParams | ReturnType<typeof useSearchParams>, k: string, v: string) {

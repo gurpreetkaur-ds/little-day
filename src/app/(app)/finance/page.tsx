@@ -9,7 +9,7 @@ import { getPreferences } from "@/server/services/preferences";
 export const metadata = { title: "Finance" };
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
-const PAGE = 30;
+const PAGE = 100;
 
 export default async function FinancePage(props: PageProps<"/finance">) {
   const sp = await props.searchParams;

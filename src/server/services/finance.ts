@@ -119,7 +119,7 @@ async function monthRows(db: Database, userId: string, month: string, currency: 
  * (no FX conversion — we never guess exchange rates).
  */
 export async function financeOverview(db: Database, userId: string, month: string, currency: string) {
-  const [rows, prevRows, cats, budgets, others] = await Promise.all([
+  const [rows, prevRows, cats, budgets, others, carried] = await Promise.all([
     monthRows(db, userId, month, currency),
     monthRows(db, userId, shiftMonth(month, -1), currency),
     db.select().from(category).where(and(eq(category.userId, userId), eq(category.kind, "finance"))).orderBy(asc(category.name)),
@@ -136,6 +136,7 @@ export async function financeOverview(db: Database, userId: string, month: strin
         ),
       )
       .groupBy(financeTransaction.currency),
+    carriedInto(db, userId, month, currency),
   ]);
   const summary = summarize(rows);
   const prev = summarize(prevRows);
@@ -194,7 +195,29 @@ export async function financeOverview(db: Database, userId: string, month: strin
     budgetStatus,
     categories: cats,
     otherCurrencies: others.map((o) => ({ currency: o.currency, count: Number(o.n) })),
+    /** Everything saved (income − expenses) in all months before this one — rolls into this month. */
+    carriedInMinor: carried,
+    /** carriedIn + this month's net — what rolls into next month. */
+    closingMinor: carried + summary.netMinor,
+    transactionCount: rows.length + others.reduce((n, o) => n + Number(o.n), 0),
   };
+}
+
+/** Cumulative net (income − expenses) of every transaction before `month`, in one currency. */
+export async function carriedInto(db: Database, userId: string, month: string, currency: string) {
+  const [r] = await db
+    .select({
+      net: sql<string>`coalesce(sum(case when ${financeTransaction.type} = 'income' then ${financeTransaction.amountMinor} else -${financeTransaction.amountMinor} end), 0)`,
+    })
+    .from(financeTransaction)
+    .where(
+      and(
+        eq(financeTransaction.userId, userId),
+        eq(financeTransaction.currency, currency),
+        sql`${financeTransaction.occurredOn} < ${monthBounds(month).start}`,
+      ),
+    );
+  return Number(r.net);
 }
 
 export async function monthlyTrend(db: Database, userId: string, endMonth: string, currency: string, months = 6) {
