@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ChevronLeft, ChevronRight, Download, Info, MoreHorizontal, Pencil, Plus, Repeat, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarRange, ChevronLeft, ChevronRight, Download, Info, MoreHorizontal, Pencil, Plus, Repeat, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
@@ -39,6 +39,7 @@ type Overview = {
   expenseChange: number | null;
   incomeChange: number | null;
   byCategory: Array<{ categoryId: string | null; name: string; icon: string | null; color: string; amountMinor: number; share: number }>;
+  incomeByCategory: Array<{ categoryId: string | null; name: string; icon: string | null; color: string; amountMinor: number; count: number; share: number }>;
   overallBudget: { id: string; limitMinor: number; remainingMinor: number; utilization: number } | null;
   budgetStatus: Array<{ id: string; categoryId: string | null; name: string; icon: string | null; limitMinor: number; spentMinor: number; utilization: number }>;
   otherCurrencies: Array<{ currency: string; count: number }>;
@@ -75,6 +76,18 @@ type Props = {
   accounts: Array<{ id: string; name: string; type: string; currency: string; balanceMinor: number; openingBalanceMinor: number }>;
   goals: Array<{ id: string; name: string; icon: string | null; targetMinor: number; savedMinor: number; currency: string }>;
   prefill: { type: "income" | "expense"; amount: string } | null;
+  history: HistoryMonth[];
+  currentMonth: string;
+};
+
+type HistoryMonth = {
+  month: string;
+  incomeMinor: number;
+  expenseMinor: number;
+  netMinor: number;
+  incomeCount: number;
+  expenseCount: number;
+  topIncome: { name: string; icon: string | null; amountMinor: number } | null;
 };
 
 export function FinanceBoard(p: Props) {
@@ -114,6 +127,7 @@ export function FinanceBoard(p: Props) {
     router.replace(`${pathname}?${sp.toString()}`, { scroll: false });
   };
 
+  const incomeCount = ov.incomeByCategory.reduce((n, c) => n + c.count, 0);
   const warnings = [
     ...(ov.overallBudget && ov.overallBudget.utilization >= 80 ? [{ name: "Monthly budget", u: ov.overallBudget.utilization }] : []),
     ...ov.budgetStatus.filter((b) => b.utilization >= 80).map((b) => ({ name: `${b.icon ?? ""} ${b.name}`, u: b.utilization })),
@@ -148,7 +162,10 @@ export function FinanceBoard(p: Props) {
             <ChevronRight />
           </Button>
         </div>
-        <h2 className="flex-1 text-lg font-semibold">{formatDateLabel(`${ov.month}-01`, { month: "long", year: "numeric" })}</h2>
+        <h2 className="text-lg font-semibold">{formatDateLabel(`${ov.month}-01`, { month: "long", year: "numeric" })}</h2>
+        <div className="flex-1">
+          <MonthJump month={ov.month} currentMonth={p.currentMonth} onPick={(m) => setParam("month", m)} />
+        </div>
         <Button variant="secondary" onClick={() => qa.openTransaction({ type: "income" })}>
           <Plus /> Income
         </Button>
@@ -260,8 +277,53 @@ export function FinanceBoard(p: Props) {
         </Panel>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+      <div className="grid items-start gap-5 lg:grid-cols-[1fr_1.3fr]">
         <Panel>
+          <PanelTitle
+            action={
+              ov.incomeByCategory.length > 0 && (
+                <Button variant="ghost" size="sm" onClick={() => setParam("type", p.filters.type === "income" ? "" : "income")} aria-pressed={p.filters.type === "income"}>
+                  {p.filters.type === "income" ? "Show all" : "List income"}
+                </Button>
+              )
+            }
+          >
+            Income in {monthName(ov.month)}
+          </PanelTitle>
+          {ov.incomeByCategory.length === 0 ? (
+            <EmptyState
+              sticker="leaf"
+              title={`No income logged for ${monthName(ov.month)}`}
+              className="py-6"
+              action={<Button size="sm" variant="secondary" onClick={() => qa.openTransaction({ type: "income" })}>Add income</Button>}
+            />
+          ) : (
+            <>
+              <p className="mb-3 text-sm text-muted-foreground">
+                <span className="tabular text-2xl font-semibold text-success">{formatMoney(ov.incomeMinor, cur)}</span> from {incomeCount}{" "}
+                {incomeCount === 1 ? "payment" : "payments"}
+              </p>
+              <CategoryBars items={ov.incomeByCategory} currency={cur} tone="income" />
+            </>
+          )}
+        </Panel>
+        <IncomeHistory
+          history={p.history}
+          month={ov.month}
+          currency={cur}
+          onPick={(m, type) => {
+            const sp = new URLSearchParams(params.toString());
+            sp.set("month", m);
+            if (type) sp.set("type", type);
+            else sp.delete("type");
+            sp.delete("page");
+            router.replace(`${pathname}?${sp.toString()}`, { scroll: false });
+          }}
+        />
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[1.3fr_1fr]">
+        <Panel id="transactions">
           <PanelTitle
             action={
               <a href={`/api/finance/export?month=${ov.month}`} className="inline-flex items-center gap-1 text-sm font-medium text-primary" download>
@@ -439,6 +501,119 @@ export function FinanceBoard(p: Props) {
       )}
       {dialog}
     </div>
+  );
+}
+
+/** Jump straight to any of the last 24 months (plus the one being viewed). */
+function MonthJump({ month, currentMonth, onPick }: { month: string; currentMonth: string; onPick: (m: string) => void }) {
+  const options = Array.from({ length: 24 }, (_, i) => shiftMonth(currentMonth, -i));
+  if (!options.includes(month)) options.unshift(month);
+  return (
+    <label className="relative inline-flex items-center">
+      <span className="sr-only">Jump to month</span>
+      <CalendarRange className="pointer-events-none absolute left-2.5 z-10 size-4 text-muted-foreground" aria-hidden />
+      <NativeSelect value={month} onChange={(e) => onPick(e.target.value)} className="h-8 w-auto pl-8 text-sm">
+        {options.map((m) => (
+          <option key={m} value={m}>
+            {formatDateLabel(`${m}-01`, { month: "short", year: "numeric" })}
+            {m === currentMonth ? " · this month" : ""}
+          </option>
+        ))}
+      </NativeSelect>
+    </label>
+  );
+}
+
+/** Month-by-month income history: tap a month to open it, or its bar to list that month's income. */
+function IncomeHistory({
+  history,
+  month,
+  currency,
+  onPick,
+}: {
+  history: HistoryMonth[];
+  month: string;
+  currency: string;
+  onPick: (month: string, type?: "income") => void;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const active = history.filter((h) => h.incomeCount + h.expenseCount > 0);
+  const rows = showAll ? history : history.slice(0, 6);
+  const maxIncome = Math.max(1, ...history.map((h) => h.incomeMinor));
+  const yearIncome = history.reduce((n, h) => n + h.incomeMinor, 0);
+  const incomeMonths = history.filter((h) => h.incomeCount > 0).length;
+  const avgIncome = incomeMonths ? Math.round(yearIncome / incomeMonths) : 0;
+  return (
+    <Panel>
+      <PanelTitle
+        action={
+          history.length > 6 && (
+            <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
+              {showAll ? "Show less" : `All ${history.length} months`}
+            </Button>
+          )
+        }
+      >
+        Monthly history
+      </PanelTitle>
+      {active.length === 0 ? (
+        <EmptyState sticker="book" title="Your money story starts here" className="py-6">
+          Every month you log income or spending shows up in this timeline.
+        </EmptyState>
+      ) : (
+        <>
+          <dl className="mb-3 grid grid-cols-2 gap-3 text-sm">
+            <div className="rounded-xl bg-muted/50 p-3">
+              <dt className="text-xs text-muted-foreground">Income, last {history.length} months</dt>
+              <dd className="tabular font-semibold text-success">{formatMoney(yearIncome, currency)}</dd>
+            </div>
+            <div className="rounded-xl bg-muted/50 p-3">
+              <dt className="text-xs text-muted-foreground">Average month with income</dt>
+              <dd className="tabular font-semibold">{formatMoney(avgIncome, currency)}</dd>
+            </div>
+          </dl>
+          <ul className="-mx-2 grid" aria-label="Income by month">
+            {rows.map((h) => {
+              const empty = h.incomeCount + h.expenseCount === 0;
+              const label = formatDateLabel(`${h.month}-01`, { month: "long", year: "numeric" });
+              return (
+                <li
+                  key={h.month}
+                  className={cn("grid grid-cols-[3.5rem_1fr_auto] items-center gap-3 rounded-xl px-2 py-2", h.month === month ? "bg-accent/60" : "hover:bg-muted/50")}
+                >
+                  <button className="text-left text-sm font-medium" onClick={() => onPick(h.month)} aria-current={h.month === month ? "date" : undefined} aria-label={`Open ${label}`}>
+                    {formatDateLabel(`${h.month}-01`, { month: "short" })}
+                    <span className="block text-xs font-normal text-muted-foreground">{h.month.slice(0, 4)}</span>
+                  </button>
+                  <button
+                    className="min-w-0 text-left"
+                    onClick={() => onPick(h.month, h.incomeCount ? "income" : undefined)}
+                    aria-label={`${label}: ${formatMoney(h.incomeMinor, currency)} income. ${h.incomeCount ? "List this income" : "Open month"}`}
+                  >
+                    <span className="block h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
+                      <span className="block h-full rounded-full bg-[var(--series-income)]" style={{ width: `${(h.incomeMinor / maxIncome) * 100}%` }} />
+                    </span>
+                    <span className="mt-1 block truncate text-xs text-muted-foreground">
+                      {empty
+                        ? "Nothing logged"
+                        : h.topIncome
+                          ? `Mostly ${h.topIncome.icon ? `${h.topIncome.icon} ` : ""}${h.topIncome.name} · ${h.incomeCount} in · ${h.expenseCount} out`
+                          : `${h.expenseCount} ${h.expenseCount === 1 ? "expense" : "expenses"}, no income`}
+                    </span>
+                  </button>
+                  <span className="text-right">
+                    <span className="tabular block text-sm font-semibold text-success">{formatMoney(h.incomeMinor, currency)}</span>
+                    <span className={cn("tabular block text-xs", h.netMinor < 0 ? "text-destructive" : "text-muted-foreground")}>
+                      net {formatMoney(h.netMinor, currency, { signDisplay: "exceptZero" })}
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </Panel>
   );
 }
 

@@ -11,7 +11,7 @@ import { ColorPicker, EmojiPicker, StickerPicker } from "@/components/stickers/p
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
+import { StickerTextarea } from "@/components/stickers/inline-stickers";
 import type { Recurrence, StickerPlacement } from "@/db/schema";
 import { EVENT_KINDS } from "@/lib/validation";
 
@@ -284,7 +284,7 @@ export function EventEditor({ open, onOpenChange, initial }: { open: boolean; on
         </Field>
 
         <Field label="Description & notes" htmlFor="ev-notes">
-          <Textarea id="ev-notes" value={d.notes} onChange={(e) => set("notes", e.target.value)} maxLength={4000} />
+          <StickerTextarea id="ev-notes" value={d.notes} onChange={(v) => set("notes", v)} maxLength={4000} placeholder="Plans, places, who's coming… add stickers ✨" />
         </Field>
 
         <div className="sticky bottom-0 -mx-5 flex gap-2 border-t bg-popover/95 px-5 pt-3 pb-1 backdrop-blur">

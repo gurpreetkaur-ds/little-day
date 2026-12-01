@@ -9,6 +9,7 @@ import { EmptyState, Panel, PanelTitle } from "@/components/app/primitives";
 import { useQuickAdd } from "@/components/app/quick-add";
 import { MoodCheckin, WaterTracker } from "@/components/home/widgets";
 import { StickerArt } from "@/components/stickers/sticker-art";
+import { StickerText } from "@/components/stickers/inline-stickers";
 import { StickerLayer } from "@/components/stickers/sticker-layer";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -37,6 +38,7 @@ const TABS: Array<{ k: JournalKind | "all"; l: string }> = [
   { k: "gratitude", l: "Gratitude" },
   { k: "win", l: "Wins" },
   { k: "note", l: "Notes" },
+  { k: "memory", l: "Memories" },
 ];
 
 export function SelfCareBoard(p: Props) {
@@ -99,8 +101,8 @@ export function SelfCareBoard(p: Props) {
           </div>
           {shown.length === 0 ? (
             <EmptyState
-              sticker={tab === "gratitude" ? "heart" : tab === "win" ? "star" : "book"}
-              title={tab === "gratitude" ? "What's one good thing today?" : tab === "win" ? "Celebrate a small win" : "Your private journal"}
+              sticker={tab === "gratitude" ? "heart" : tab === "win" ? "star" : tab === "memory" ? "camera" : "book"}
+              title={tab === "gratitude" ? "What's one good thing today?" : tab === "win" ? "Celebrate a small win" : tab === "memory" ? "Keep a little memory" : "Your private journal"}
               action={<Button size="sm" variant="secondary" onClick={() => qa.openJournal({ kind: tab === "all" ? "journal" : tab })}>Start writing</Button>}
             >
               Only you can see these entries.
@@ -111,7 +113,7 @@ export function SelfCareBoard(p: Props) {
                 <li key={e.id} className="relative rounded-2xl border bg-background/60 p-4">
                   <StickerLayer stickers={e.stickers} />
                   <div className="mb-1 flex items-start gap-2">
-                    <span className="text-lg" aria-hidden>{e.icon ?? (e.kind === "gratitude" ? "🤍" : e.kind === "win" ? "🌟" : e.kind === "note" ? "📝" : "📖")}</span>
+                    <span className="text-lg" aria-hidden>{e.icon ?? (e.kind === "gratitude" ? "🤍" : e.kind === "win" ? "🌟" : e.kind === "note" ? "📝" : e.kind === "memory" ? "📸" : "📖")}</span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{e.title || JOURNAL_META[e.kind as JournalKind]?.label}</p>
                       <p className="text-xs text-muted-foreground">{new Date(e.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</p>
@@ -139,7 +141,7 @@ export function SelfCareBoard(p: Props) {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  <p className="line-clamp-5 text-sm whitespace-pre-wrap text-muted-foreground">{e.body}</p>
+                  <p className="line-clamp-5 text-sm whitespace-pre-wrap text-muted-foreground"><StickerText text={e.body} /></p>
                 </li>
               ))}
             </ul>

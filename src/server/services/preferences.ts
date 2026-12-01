@@ -34,6 +34,13 @@ export const notificationSchema = z.object({
   breakReminders: z.boolean().optional(),
   breakIntervalMinutes: z.number().int().min(15).max(180).optional(),
   budgetWarnings: z.boolean().optional(),
+  taskNudges: z.boolean().optional(),
+  nudgeEveryHours: z.number().int().min(1).max(6).optional(),
+  nudgeStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  nudgeEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  nudgeUpcoming: z.boolean().optional(),
+  nudgePending: z.boolean().optional(),
+  nudgeOverdue: z.boolean().optional(),
 });
 
 export type Preferences = typeof s.userPreference.$inferSelect;

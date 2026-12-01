@@ -121,6 +121,7 @@ export function TaskBoard({ tasks, view, filters, overdueIds }: Props) {
       stickers: t.stickers,
       recurrence: t.recurrence ?? null,
       remindMinutesBefore: t.remindMinutesBefore,
+      remindEveryMinutes: t.remindEveryMinutes,
       subtasks: t.subtasks.map((s) => ({ id: s.id, title: s.title, done: s.done })),
     });
   }

@@ -1,10 +1,11 @@
 "use client";
 
-import { Bell, CalendarDays, Flag, ListChecks, Repeat } from "lucide-react";
+import { Bell, BellRing, CalendarDays, Flag, ListChecks, Repeat } from "lucide-react";
 import { useState } from "react";
 import type { StickerPlacement, Recurrence } from "@/db/schema";
 import { formatTimeLabel, relativeDayLabel } from "@/lib/dates";
 import { cn } from "@/lib/utils";
+import { StickerText } from "@/components/stickers/inline-stickers";
 import { StickerLayer } from "@/components/stickers/sticker-layer";
 import { useAppData } from "@/components/app/app-data";
 
@@ -23,6 +24,7 @@ export type TaskCardData = {
   categoryId?: string | null;
   recurrence?: Recurrence | null;
   remindMinutesBefore?: number | null;
+  remindEveryMinutes?: number | null;
 };
 
 const PRIORITY: Record<string, { label: string; className: string }> = {
@@ -114,7 +116,7 @@ export function TaskCard({
           {task.icon && <span className="text-base leading-none">{task.icon}</span>}
           <span className="min-w-0">{task.title || "Untitled task"}</span>
         </p>
-        {task.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{task.description}</p>}
+        {task.description && <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground"><StickerText text={task.description} size={18} /></p>}
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {task.dueDate && (
             <span className={cn("inline-flex items-center gap-1", overdue && "font-medium text-[var(--tone-ink)]")}>
@@ -134,7 +136,11 @@ export function TaskCard({
             </span>
           )}
           {task.recurrence && <Repeat className="size-3.5" aria-label="Repeats" />}
-          {task.remindMinutesBefore !== null && task.remindMinutesBefore !== undefined && <Bell className="size-3.5" aria-label="Has reminder" />}
+          {task.remindEveryMinutes ? (
+            <BellRing className="size-3.5" aria-label={`Reminds every ${task.remindEveryMinutes >= 60 ? `${task.remindEveryMinutes / 60} h` : `${task.remindEveryMinutes} min`} until done`} />
+          ) : (
+            task.remindMinutesBefore !== null && task.remindMinutesBefore !== undefined && <Bell className="size-3.5" aria-label="Has reminder" />
+          )}
           {cat && (
             <span data-tone={cat.color} className="rounded-full bg-[var(--tone-soft)] px-2 py-0.5 text-[var(--tone-ink)]">
               {cat.icon} {cat.name}

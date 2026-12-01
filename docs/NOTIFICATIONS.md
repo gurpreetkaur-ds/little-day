@@ -4,6 +4,8 @@
 - **Installable PWA**: manifest (standalone, icons incl. maskable, shortcuts), Apple touch icon, `viewport-fit=cover` with safe-area padding, theme colors.
 - **Offline**: the service worker caches only the public app shell (hashed JS/CSS, icons, `/offline`). Personal data is never cached on the device. Offline, navigations show a friendly offline page.
 - **In-app reminders**: while the app is open (tab or installed PWA), `NotificationScheduler` fetches `/api/reminders/upcoming` (next 24 h of event and task reminders, plus the optional daily quote) and shows notifications at the right time through the service worker. It runs only after the user grants permission in Settings.
+- **Repeating task reminders**: a task can "keep reminding me" every 30 min – 4 h until it's ticked off. Repeats only fire inside the user's active hours (Settings → Notifications).
+- **Hourly task check-ins** (opt-in): every 1–6 hours within the active hours, a single summary of tasks coming up next, still due today, and unfinished from earlier days. Each part can be switched off, and a check-in with nothing to say is skipped. Logic lives in `src/lib/reminders.ts`.
 - **Focus timer & break reminders**: toast plus notification when a session ends.
 
 ## Honest limitations

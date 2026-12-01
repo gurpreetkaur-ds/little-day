@@ -142,11 +142,27 @@ export async function financeOverview(db: Database, userId: string, month: strin
   const prev = summarize(prevRows);
 
   const spendByCat = new Map<string | null, number>();
+  const earnByCat = new Map<string | null, { amountMinor: number; count: number }>();
   for (const r of rows) {
-    if (r.type !== "expense") continue;
+    if (r.type === "income") {
+      const e = earnByCat.get(r.categoryId) ?? { amountMinor: 0, count: 0 };
+      earnByCat.set(r.categoryId, { amountMinor: e.amountMinor + r.amountMinor, count: e.count + 1 });
+      continue;
+    }
     spendByCat.set(r.categoryId, (spendByCat.get(r.categoryId) ?? 0) + r.amountMinor);
   }
   const catById = new Map(cats.map((c) => [c.id, c]));
+  const incomeByCategory = [...earnByCat.entries()]
+    .map(([id, v]) => ({
+      categoryId: id,
+      name: id ? (catById.get(id)?.name ?? "Other") : "Other income",
+      icon: id ? (catById.get(id)?.icon ?? null) : null,
+      color: id ? (catById.get(id)?.color ?? "sage") : "sage",
+      amountMinor: v.amountMinor,
+      count: v.count,
+      share: percentOf(v.amountMinor, summary.incomeMinor) ?? 0,
+    }))
+    .sort((a, b) => b.amountMinor - a.amountMinor);
   const byCategory = [...spendByCat.entries()]
     .map(([id, amountMinor]) => ({
       categoryId: id,
@@ -184,6 +200,7 @@ export async function financeOverview(db: Database, userId: string, month: strin
     expenseChange: percentChange(summary.expenseMinor, prev.expenseMinor),
     incomeChange: percentChange(summary.incomeMinor, prev.incomeMinor),
     byCategory,
+    incomeByCategory,
     overallBudget: overall
       ? {
           id: overall.id,
@@ -243,6 +260,52 @@ export async function monthlyTrend(db: Database, userId: string, endMonth: strin
     const income = Number(rows.find((r) => r.month === m && r.type === "income")?.total ?? 0);
     const expense = Number(rows.find((r) => r.month === m && r.type === "expense")?.total ?? 0);
     return { month: m, incomeMinor: income, expenseMinor: expense, netMinor: income - expense };
+  });
+}
+
+/**
+ * Month-by-month history (newest first) in one currency: income, expenses, net, how many
+ * transactions and the month's biggest income source. Months with no activity are kept so the
+ * timeline has no gaps.
+ */
+export async function monthlyHistory(db: Database, userId: string, endMonth: string, currency: string, months = 12) {
+  const startMonth = shiftMonth(endMonth, -(months - 1));
+  const range = and(
+    eq(financeTransaction.userId, userId),
+    eq(financeTransaction.currency, currency),
+    gte(financeTransaction.occurredOn, `${startMonth}-01`),
+    lte(financeTransaction.occurredOn, monthBounds(endMonth).end),
+  );
+  const monthExpr = sql<string>`to_char(${financeTransaction.occurredOn}, 'YYYY-MM')`;
+  const [totals, sources] = await Promise.all([
+    db
+      .select({ month: monthExpr, type: financeTransaction.type, total: sql<string>`sum(${financeTransaction.amountMinor})`, n: sql<number>`count(*)` })
+      .from(financeTransaction)
+      .where(range)
+      .groupBy(sql`1`, financeTransaction.type),
+    db
+      .select({ month: monthExpr, categoryId: financeTransaction.categoryId, name: category.name, icon: category.icon, total: sql<string>`sum(${financeTransaction.amountMinor})` })
+      .from(financeTransaction)
+      .leftJoin(category, eq(category.id, financeTransaction.categoryId))
+      .where(and(range, eq(financeTransaction.type, "income")))
+      .groupBy(sql`1`, financeTransaction.categoryId, category.name, category.icon),
+  ]);
+  return Array.from({ length: months }, (_, i) => {
+    const m = shiftMonth(endMonth, -i);
+    const inc = totals.find((r) => r.month === m && r.type === "income");
+    const exp = totals.find((r) => r.month === m && r.type === "expense");
+    const incomeMinor = Number(inc?.total ?? 0);
+    const expenseMinor = Number(exp?.total ?? 0);
+    const top = sources.filter((s) => s.month === m).sort((a, b) => Number(b.total) - Number(a.total))[0];
+    return {
+      month: m,
+      incomeMinor,
+      expenseMinor,
+      netMinor: incomeMinor - expenseMinor,
+      incomeCount: Number(inc?.n ?? 0),
+      expenseCount: Number(exp?.n ?? 0),
+      topIncome: top ? { name: top.name ?? "Other income", icon: top.icon ?? null, amountMinor: Number(top.total) } : null,
+    };
   });
 }
 

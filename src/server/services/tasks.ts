@@ -170,6 +170,7 @@ export async function createTask(db: Database, userId: string, raw: TaskInput) {
       recurrence: input.dueDate ? input.recurrence : null,
       seriesId: input.dueDate && input.recurrence ? id : null,
       remindMinutesBefore: input.remindMinutesBefore ?? null,
+      remindEveryMinutes: input.dueDate ? (input.remindEveryMinutes ?? null) : null,
       sortOrder: Number(min) - 1,
     });
     await setTags(tx, userId, id, input.tags);
@@ -199,6 +200,7 @@ export async function updateTask(db: Database, userId: string, id: string, raw: 
         recurrence,
         seriesId: recurrence ? (existing.seriesId ?? existing.id) : null,
         remindMinutesBefore: input.remindMinutesBefore ?? null,
+        remindEveryMinutes: input.dueDate ? (input.remindEveryMinutes ?? null) : null,
       })
       .where(and(eq(task.id, id), eq(task.userId, userId)));
     await setTags(tx, userId, id, input.tags);
@@ -242,6 +244,7 @@ export async function setTaskDone(db: Database, userId: string, id: string, done
             recurrence: t.recurrence,
             seriesId: t.seriesId,
             remindMinutesBefore: t.remindMinutesBefore,
+            remindEveryMinutes: t.remindEveryMinutes,
             sortOrder: t.sortOrder,
           })
           .onConflictDoNothing()

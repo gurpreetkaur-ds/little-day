@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { StickerPlacement } from "@/db/schema";
 import { searchEmoji } from "@/lib/emoji";
-import { COLOR_KEYS, COLORS, STICKER_POSITIONS, STICKERS } from "@/lib/stickers";
+import { COLOR_KEYS, COLORS, searchStickers, STICKER_CATEGORIES, STICKER_POSITIONS, type StickerCategory } from "@/lib/stickers";
 import { cn } from "@/lib/utils";
 import { StickerImage } from "./sticker-layer";
 
@@ -90,6 +90,34 @@ export function ColorPicker({ value, onChange }: { value: string | null; onChang
 
 /* ---------------- Sticker picker ---------------- */
 
+/** Horizontally scrolling category filter shared by the sticker pickers. */
+export function StickerCategoryChips({ value, onChange }: { value: StickerCategory | null; onChange: (v: StickerCategory | null) => void }) {
+  const chips: Array<[StickerCategory | null, string, string]> = [
+    [null, "All", "✨"],
+    ...(Object.entries(STICKER_CATEGORIES) as Array<[StickerCategory, { label: string; emoji: string }]>).map(
+      ([k, v]) => [k, v.label, v.emoji] as [StickerCategory, string, string],
+    ),
+  ];
+  return (
+    <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Sticker categories">
+      {chips.map(([k, label, emoji]) => (
+        <button
+          key={k ?? "all"}
+          type="button"
+          aria-pressed={value === k}
+          onClick={() => onChange(k)}
+          className={cn(
+            "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition active:scale-95",
+            value === k ? "border-primary/40 bg-primary/15 text-foreground" : "bg-background text-muted-foreground hover:bg-muted",
+          )}
+        >
+          <span aria-hidden>{emoji}</span> {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const POSITION_LABEL: Record<StickerPlacement["position"], string> = {
   "top-right": "↗ Top right",
   "top-left": "↖ Top left",
@@ -109,14 +137,13 @@ export function StickerPicker({
   const data = useAppData();
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<"all" | "fav" | "mine">("all");
+  const [cat, setCat] = useState<StickerCategory | null>(null);
   const [favs, setFavs] = useState<string[]>(data.favoriteStickers);
   const [mine, setMine] = useState(data.customStickers);
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const library = STICKERS.filter(
-    (s) => !q || s.label.toLowerCase().includes(q.toLowerCase()) || s.keywords.some((k) => k.includes(q.toLowerCase())),
-  ).map((s) => ({ ref: `lib:${s.key}`, label: s.label }));
+  const library = searchStickers(q, tab === "all" ? cat : null).map((s) => ({ ref: `lib:${s.key}`, label: s.label }));
   const customs = mine.map((c) => ({ ref: `custom:${c.id}`, label: c.name }));
   const shown = tab === "fav" ? [...library, ...customs].filter((s) => favs.includes(s.ref)) : tab === "mine" ? customs : library;
 
@@ -213,7 +240,9 @@ export function StickerPicker({
         </div>
       </div>
 
-      <div className="grid max-h-52 grid-cols-5 gap-1.5 overflow-y-auto rounded-xl border bg-background/60 p-2 sm:grid-cols-6">
+      {tab === "all" && <StickerCategoryChips value={cat} onChange={setCat} />}
+
+      <div className="grid max-h-60 grid-cols-5 gap-1.5 overflow-y-auto rounded-xl border bg-background/60 p-2 sm:grid-cols-6">
         {shown.map((s) => (
           <div key={s.ref} className="group relative">
             <button

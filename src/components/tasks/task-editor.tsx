@@ -10,7 +10,7 @@ import { Field, NativeSelect } from "@/components/app/primitives";
 import { ColorPicker, EmojiPicker, StickerPicker } from "@/components/stickers/pickers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { StickerTextarea } from "@/components/stickers/inline-stickers";
 import type { Recurrence, StickerPlacement } from "@/db/schema";
 import { addDays } from "@/lib/dates";
 import { TaskCard } from "./task-card";
@@ -29,6 +29,7 @@ export type TaskDraft = {
   stickers: StickerPlacement[];
   recurrence: Recurrence | null;
   remindMinutesBefore: number | null;
+  remindEveryMinutes: number | null;
   subtasks: Array<{ id?: string; title: string; done: boolean }>;
 };
 
@@ -46,6 +47,7 @@ export function emptyTaskDraft(partial: Partial<TaskDraft> = {}): TaskDraft {
     stickers: [],
     recurrence: null,
     remindMinutesBefore: null,
+    remindEveryMinutes: null,
     subtasks: [],
     ...partial,
   };
@@ -57,7 +59,18 @@ const REMINDER_OPTIONS = [
   { v: "10", l: "10 minutes before" },
   { v: "30", l: "30 minutes before" },
   { v: "60", l: "1 hour before" },
+  { v: "120", l: "2 hours before" },
+  { v: "180", l: "3 hours before" },
   { v: "1440", l: "1 day before" },
+];
+
+const REPEAT_REMINDER_OPTIONS = [
+  { v: "", l: "Just once" },
+  { v: "30", l: "Every 30 minutes until done" },
+  { v: "60", l: "Every hour until done" },
+  { v: "120", l: "Every 2 hours until done" },
+  { v: "180", l: "Every 3 hours until done" },
+  { v: "240", l: "Every 4 hours until done" },
 ];
 
 export function TaskEditor({
@@ -95,6 +108,7 @@ export function TaskEditor({
       stickers: d.stickers,
       recurrence: d.dueDate ? d.recurrence : null,
       remindMinutesBefore: d.dueDate ? d.remindMinutesBefore : null,
+      remindEveryMinutes: d.dueDate ? d.remindEveryMinutes : null,
       subtasks: d.subtasks,
     };
     start(async () => {
@@ -190,7 +204,7 @@ export function TaskEditor({
         ) : (
           <>
             <Field label="Notes" htmlFor="task-desc">
-              <Textarea id="task-desc" value={d.description} onChange={(e) => set("description", e.target.value)} maxLength={4000} />
+              <StickerTextarea id="task-desc" value={d.description} onChange={(v) => set("description", v)} maxLength={4000} placeholder="Plans, details, little stickers…" />
             </Field>
 
             <Field label="Checklist">
@@ -276,6 +290,25 @@ export function TaskEditor({
                   onChange={(e) => set("remindMinutesBefore", e.target.value === "" ? null : Number(e.target.value))}
                 >
                   {REMINDER_OPTIONS.map((o) => (
+                    <option key={o.v} value={o.v}>
+                      {o.l}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </Field>
+              <Field
+                label="Keep reminding me"
+                htmlFor="task-remind-every"
+                className="col-span-2"
+                hint={d.dueDate ? "Repeats until you tick it off, only during your active hours (Settings → Notifications)." : "Needs a due date"}
+              >
+                <NativeSelect
+                  id="task-remind-every"
+                  disabled={!d.dueDate}
+                  value={d.remindEveryMinutes === null ? "" : String(d.remindEveryMinutes)}
+                  onChange={(e) => set("remindEveryMinutes", e.target.value === "" ? null : Number(e.target.value))}
+                >
+                  {REPEAT_REMINDER_OPTIONS.map((o) => (
                     <option key={o.v} value={o.v}>
                       {o.l}
                     </option>

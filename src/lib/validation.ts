@@ -70,6 +70,8 @@ export const taskInputSchema = z.object({
   stickers: stickersSchema,
   recurrence: recurrenceSchema,
   remindMinutesBefore: z.coerce.number().int().min(0).max(10080).optional().nullable(),
+  /** Repeat the reminder every N minutes until done: 30 min – 4 h. */
+  remindEveryMinutes: z.coerce.number().int().min(30).max(240).optional().nullable(),
   subtasks: z
     .array(z.object({ id: idStr.optional(), title: z.string().trim().min(1).max(200), done: z.boolean().default(false) }))
     .max(50)
@@ -127,7 +129,7 @@ export const transactionInputSchema = z.object({
 export type TransactionInput = z.input<typeof transactionInputSchema>;
 
 export const journalInputSchema = z.object({
-  kind: z.enum(["journal", "gratitude", "win", "note"]).default("journal"),
+  kind: z.enum(["journal", "gratitude", "win", "note", "memory"]).default("journal"),
   title: optionalText(120),
   body: z.string().trim().min(1, "Write something first").max(10000),
   icon: iconStr,

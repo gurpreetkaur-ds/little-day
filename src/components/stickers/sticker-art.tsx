@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import { MORE_ART, type Art } from "./sticker-art-more";
 
 /**
  * Original hand-drawn-style sticker illustrations (inline SVG — no external assets).
@@ -6,9 +7,8 @@ import type { SVGProps } from "react";
 
 const INK = "#4a3f5c";
 
-type Art = (p: { ink: string }) => React.ReactNode;
-
 const ART: Record<string, Art> = {
+  ...MORE_ART,
   star: ({ ink }) => (
     <path d="M32 7l7.6 15.4 17 2.5-12.3 12 2.9 16.9L32 45.8l-15.2 8 2.9-16.9-12.3-12 17-2.5z" fill="#FFE08A" stroke={ink} strokeWidth="2.5" strokeLinejoin="round" />
   ),

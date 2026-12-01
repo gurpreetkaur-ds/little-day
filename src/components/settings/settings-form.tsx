@@ -54,6 +54,13 @@ type Props = {
     breakReminders: boolean;
     breakIntervalMinutes: number;
     budgetWarnings: boolean;
+    taskNudges: boolean;
+    nudgeEveryHours: number;
+    nudgeStart: string;
+    nudgeEnd: string;
+    nudgeUpcoming: boolean;
+    nudgePending: boolean;
+    nudgeOverdue: boolean;
   };
   timeZones: string[];
 };
@@ -245,6 +252,7 @@ export function SettingsForm(p: Props) {
           <Row label="Enable reminders"><Switch defaultChecked={p.notif.enabled} onCheckedChange={(v) => saveNotif({ enabled: v })} /></Row>
           <Row label="Task reminders"><Switch defaultChecked={p.notif.taskReminders} onCheckedChange={(v) => saveNotif({ taskReminders: v })} /></Row>
           <Row label="Event reminders"><Switch defaultChecked={p.notif.eventReminders} onCheckedChange={(v) => saveNotif({ eventReminders: v })} /></Row>
+          <TaskCheckIns notif={p.notif} save={saveNotif} />
           <Row label="Gentle daily quote" hint="A motivational note once a day">
             <div className="flex items-center gap-2">
               <Input type="time" className="h-8 w-28" defaultValue={p.notif.dailyQuoteTime} aria-label="Daily quote time" onBlur={(e) => e.target.value && saveNotif({ dailyQuoteTime: e.target.value })} />
@@ -349,6 +357,90 @@ export function SettingsForm(p: Props) {
 
       {deleteOpen && <DangerDialog kind={deleteOpen} onClose={() => setDeleteOpen(null)} />}
       {dialog}
+    </div>
+  );
+}
+
+const CHECK_IN_INCLUDES = [
+  { k: "nudgeUpcoming", l: "Coming up soon", e: "⏰" },
+  { k: "nudgePending", l: "Still to do today", e: "🌷" },
+  { k: "nudgeOverdue", l: "Unfinished from before", e: "🧺" },
+] as const;
+
+/** Hourly task check-ins: frequency, active hours and what each check-in mentions. */
+function TaskCheckIns({ notif, save }: { notif: Props["notif"]; save: (patch: Parameters<typeof updateNotificationPrefsAction>[0]) => void }) {
+  const [on, setOn] = useState(notif.taskNudges);
+  const [start, setStart] = useState(notif.nudgeStart);
+  const [end, setEnd] = useState(notif.nudgeEnd);
+  const [inc, setInc] = useState({ nudgeUpcoming: notif.nudgeUpcoming, nudgePending: notif.nudgePending, nudgeOverdue: notif.nudgeOverdue });
+  const saveWindow = (s: string, e: string) => {
+    if (!s || !e) return;
+    if (e <= s) return void toast.error("“Until” needs to be later than “From”");
+    save({ nudgeStart: s, nudgeEnd: e });
+  };
+  return (
+    <div className="py-3">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-medium">Hourly task check-ins</p>
+          <p className="text-xs text-muted-foreground">A gentle summary of what&apos;s coming up, due today or still open</p>
+        </div>
+        <Switch
+          checked={on}
+          aria-label="Hourly task check-ins"
+          onCheckedChange={(v) => {
+            setOn(v);
+            save({ taskNudges: v });
+          }}
+        />
+      </div>
+      {on && (
+        <div className="mt-3 grid gap-3 rounded-2xl bg-muted/50 p-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field label="How often" htmlFor="n-every">
+              <NativeSelect id="n-every" defaultValue={String(notif.nudgeEveryHours)} onChange={(e) => save({ nudgeEveryHours: Number(e.target.value) })}>
+                <option value="1">Every hour</option>
+                <option value="2">Every 2 hours</option>
+                <option value="3">Every 3 hours</option>
+                <option value="4">Every 4 hours</option>
+                <option value="6">Every 6 hours</option>
+              </NativeSelect>
+            </Field>
+            <Field label="From" htmlFor="n-start">
+              <Input id="n-start" type="time" value={start} onChange={(e) => setStart(e.target.value)} onBlur={() => saveWindow(start, end)} />
+            </Field>
+            <Field label="Until" htmlFor="n-end">
+              <Input id="n-end" type="time" value={end} onChange={(e) => setEnd(e.target.value)} onBlur={() => saveWindow(start, end)} />
+            </Field>
+          </div>
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Include</p>
+            <div className="flex flex-wrap gap-2">
+              {CHECK_IN_INCLUDES.map((o) => (
+                <button
+                  key={o.k}
+                  type="button"
+                  aria-pressed={inc[o.k]}
+                  onClick={() => {
+                    const v = !inc[o.k];
+                    setInc({ ...inc, [o.k]: v });
+                    save({ [o.k]: v });
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition active:scale-95",
+                    inc[o.k] ? "border-primary/40 bg-primary/15 text-foreground" : "bg-background text-muted-foreground",
+                  )}
+                >
+                  <span aria-hidden>{o.e}</span> {o.l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Check-ins stay quiet when there&apos;s nothing to mention. These hours also apply to tasks set to “keep reminding me”.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

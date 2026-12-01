@@ -20,6 +20,7 @@ import { addDays, formatDateLabel, formatTimeLabel, shiftMonth, weekday } from "
 import { formatMoney } from "@/lib/money";
 import { describeRecurrence } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
+import { StickerText } from "@/components/stickers/inline-stickers";
 import { EVENT_KIND_META, type EventDraft } from "./event-editor";
 
 export type ClientEvent = {
@@ -418,7 +419,7 @@ function OccurrenceDialog({ occ, onClose, onEdit }: { occ: ClientOccurrence; onC
             </p>
           )}
           {e.kind === "birthday" && <p className="text-muted-foreground">🎂 Don&apos;t forget to send some love.</p>}
-          {e.notes && <p className="mt-2 rounded-xl bg-muted/60 p-3 whitespace-pre-wrap">{e.notes}</p>}
+          {e.notes && <p className="mt-2 rounded-xl bg-muted/60 p-3 whitespace-pre-wrap"><StickerText text={e.notes} /></p>}
           {e.linkedTaskId && (
             <Link href="/tasks?view=all" className="text-sm font-medium text-primary">
               View linked task →

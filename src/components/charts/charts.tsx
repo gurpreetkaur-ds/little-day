@@ -150,9 +150,11 @@ export function MoodLine({ data }: { data: Array<{ day: string; mood: number | n
 export function CategoryBars({
   items,
   currency,
+  tone = "expense",
 }: {
   items: Array<{ name: string; icon: string | null; amountMinor: number; share: number }>;
   currency: string;
+  tone?: "expense" | "income";
 }) {
   const max = Math.max(1, ...items.map((i) => i.amountMinor));
   return (
@@ -166,7 +168,7 @@ export function CategoryBars({
             <span className="tabular w-11 text-right text-xs text-muted-foreground">{i.share}%</span>
           </div>
           <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
-            <div className="h-full rounded-full bg-[var(--series-expense)]" style={{ width: `${(i.amountMinor / max) * 100}%` }} />
+            <div className={tone === "income" ? "h-full rounded-full bg-[var(--series-income)]" : "h-full rounded-full bg-[var(--series-expense)]"} style={{ width: `${(i.amountMinor / max) * 100}%` }} />
           </div>
         </li>
       ))}

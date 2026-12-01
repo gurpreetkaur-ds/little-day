@@ -172,6 +172,16 @@ export const notificationPreference = pgTable("notification_preference", {
   breakReminders: boolean("break_reminders").notNull().default(true),
   breakIntervalMinutes: integer("break_interval_minutes").notNull().default(50),
   budgetWarnings: boolean("budget_warnings").notNull().default(true),
+  /** Hourly task check-ins: a gentle summary of upcoming / due-today / overdue tasks. */
+  taskNudges: boolean("task_nudges").notNull().default(false),
+  /** Hours between check-ins (1–6). */
+  nudgeEveryHours: integer("nudge_every_hours").notNull().default(1),
+  /** Active window (wall-clock "HH:MM" in the user's time zone). Repeating task reminders respect it too. */
+  nudgeStart: text("nudge_start").notNull().default("09:00"),
+  nudgeEnd: text("nudge_end").notNull().default("21:00"),
+  nudgeUpcoming: boolean("nudge_upcoming").notNull().default(true),
+  nudgePending: boolean("nudge_pending").notNull().default(true),
+  nudgeOverdue: boolean("nudge_overdue").notNull().default(true),
   ...timestamps,
 });
 
@@ -265,6 +275,8 @@ export const task = pgTable(
     /** Shared by every instance of a recurring task. */
     seriesId: text("series_id"),
     remindMinutesBefore: integer("remind_minutes_before"),
+    /** Repeat the reminder every N minutes until the task is done (null = once). */
+    remindEveryMinutes: integer("remind_every_minutes"),
     ...timestamps,
   },
   (t) => [

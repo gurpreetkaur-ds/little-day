@@ -71,6 +71,7 @@ export function TodayTasks({ tasks }: { tasks: Array<TaskCardData & { id: string
                 stickers: t.stickers ?? [],
                 recurrence: t.recurrence ?? null,
                 remindMinutesBefore: t.remindMinutesBefore ?? null,
+                remindEveryMinutes: t.remindEveryMinutes ?? null,
                 subtasks: (t.subtasks ?? []).map((s) => ({ id: s.id, title: s.title, done: s.done })),
               })
             }
